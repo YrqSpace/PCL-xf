@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plain Craft Launcher (PCL) 第三方服务器管理版</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<!-- 顶栏：MainWindow.axaml PanTitle -->
+<header class="titlebar">
+  <div class="title-left">
+    <span id="page-title" class="page-title">启动</span>
+    <span id="title-tag" class="title-tag">第三方版</span>
+  </div>
+  <nav class="nav">
+    <button class="pcl nav current" data-view="launch" aria-label="启动">
+      <svg viewBox="0 0 16 16"><path d="M3,1 L16,9 L3,17 Z"/></svg><span>启动</span>
+    </button>
+    <button class="pcl nav" data-view="download" aria-label="下载" title="下载并新建服务器">
+      <svg viewBox="0 0 16 16"><path d="M7,0 H9 V8 H13 L8,13 L3,8 H7 Z M0,11 H2 V14 H14 V11 H16 V16 H0 Z"/></svg><span>下载</span>
+    </button>
+    <button class="pcl nav" data-view="settings" aria-label="设置">
+      <svg viewBox="0 0 16 16"><path d="M0,3 H4 V1 H6 V3 H16 V5 H6 V7 H4 V5 H0 Z M0,11 H10 V9 H12 V11 H16 V13 H12 V15 H10 V13 H0 Z"/></svg><span>设置</span>
+    </button>
+    <button class="pcl nav" data-view="about" aria-label="关于">
+      <svg viewBox="0 0 16 16"><path d="M8,0 A8,8 0 1 1 8,16 A8,8 0 1 1 8,0 Z M7,3 V5 H9 V3 Z M7,7 V13 H9 V7 Z"/></svg><span>关于</span>
+    </button>
+  </nav>
+  <div class="title-right"></div>
+</header>
+
+<main>
+  <!-- ========== 启动：PageLaunchLeft + PageLaunchRight ========== -->
+  <section id="view-launch" class="view current">
+    <aside class="launch-left">
+      <div class="launch-center">
+        <div class="server-logo">
+          <svg viewBox="0 0 64 64">
+            <path fill="#ffffff" d="M2,6 H62 V28 H2 Z M2,36 H62 V58 H2 Z"/>
+            <path fill="#176BB5" d="M10,15 H32 V19 H10 Z M10,45 H32 V49 H10 Z M47,13 H55 V21 H47 Z M47,43 H55 V51 H47 Z"/>
+          </svg>
+        </div>
+        <div id="server-name" class="server-name">未选择服务器</div>
+      </div>
+      <div class="launch-btn-wrap">
+        <button id="btn-start" class="pcl highlight big">启动服务器</button>
+        <button id="btn-stop-big" class="pcl highlight big" style="display:none">停止服务器</button>
+        <div id="server-sub" class="server-sub">请先配置 config.json</div>
+        <button id="btn-stop" class="pcl small-stop" style="display:none">停止</button>
+      </div>
+      <div class="launch-row2">
+        <button id="btn-versions" class="pcl">版本选择</button>
+        <button id="btn-vsettings" class="pcl" style="width:104px">版本设置</button>
+      </div>
+    </aside>
+
+    <div class="launch-right">
+      <div id="no-server-hint" class="hint-box" style="display:none">
+        还没有服务器，点击顶部「下载」新建服务器。
+      </div>
+      <div class="card log-card">
+        <div class="log-head">
+          <span class="log-title">启动日志</span>
+          <span id="log-status" class="log-status"></span>
+        </div>
+        <div class="log-body">
+          <pre id="log"></pre>
+          <button id="btn-resume" class="pcl highlight resume" style="display:none">↓ 回到最新日志</button>
+        </div>
+        <div class="log-input">
+          <input id="cmd-input" type="text" placeholder="输入命令，例如 list" disabled>
+          <button id="btn-send" class="pcl highlight" disabled>发送</button>
+        </div>
+      </div>
+      <div class="statusbar"><span id="status-text" class="status-text">就绪</span></div>
+    </div>
+  </section>
+
+  <!-- ========== 下载：CreateServerWizard ========== -->
+  <section id="view-download" class="view">
+    <aside class="side-list">
+      <div class="lb" id="dl-cats">
+        <div class="lb-item selected" data-cat="vanilla">原版游戏</div>
+        <div class="lb-item" data-cat="mod">Mod</div>
+        <div class="lb-item" data-cat="modpack">整合包</div>
+        <div class="lb-item" data-cat="datapack">数据包</div>
+      </div>
+    </aside>
+    <div class="side-content">
+      <!-- 版本列表 -->
+      <div id="dl-list">
+        <div class="dl-list-head">
+          <div>
+            <div class="dl-title">选择 Minecraft 版本</div>
+            <div id="dl-ver-status" class="dl-sub">正在获取版本列表…</div>
+          </div>
+          <button class="pcl" id="dl-refresh">刷新</button>
+        </div>
+        <div id="dl-groups"></div>
+        <div class="card" id="dl-notice" style="display:none">
+          <div class="dl-notice-text"></div>
+        </div>
+      </div>
+      <!-- 安装详情（PageDownloadInstall） -->
+      <div id="dl-detail" style="display:none">
+        <button class="pcl" id="dl-back" style="margin-bottom:10px">‹ 返回版本列表</button>
+        <div class="card" style="margin-bottom:12px">
+          <div class="dl-title" style="font-size:20px;margin-bottom:12px">安装服务端</div>
+          <div class="form-grid" style="grid-template-columns:105px 1fr">
+            <label>Minecraft</label>
+            <span id="dl-ver-name" style="font-weight:600"></span>
+            <label>服务端类型</label>
+            <select id="dl-type" class="textbox" aria-label="服务端类型">
+              <option value="vanilla">Vanilla 原版</option>
+              <option disabled>Paper（后续接入）</option>
+              <option disabled>Fabric（后续接入）</option>
+              <option disabled>Forge（后续接入）</option>
+            </select>
+            <label>构建版本</label>
+            <input class="textbox" id="dl-build" placeholder="latest / recommended / 构建号" value="latest">
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:12px">
+          <div class="card-title">服务器信息</div>
+          <input class="textbox" id="dl-name" placeholder="服务器名称" aria-label="服务器名称">
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <input class="textbox" id="dl-dir" readonly placeholder="安装目录（自动生成）" aria-label="安装目录">
+            <button class="pcl" disabled title="Web 端不支持目录选择">浏览…</button>
+          </div>
+          <label class="chk"><input type="checkbox" id="dl-autostart"> 创建完成后启动服务器</label>
+          <div class="dim">不在下载阶段固定内存。创建后将使用默认内存参数，可在版本设置中修改。</div>
+        </div>
+        <div class="row-between">
+          <span class="dim" id="dl-hint"></span>
+          <button class="pcl highlight" id="dl-go">下载并创建</button>
+        </div>
+      </div>
+      <!-- 社区资源提示 -->
+      <div class="card community" id="dl-community" style="display:none">
+        <div class="community-title" id="dl-community-title">Mod</div>
+        <div class="community-warn">资源下载尚未开放</div>
+        <div>服务端资源社区源将在后续版本接入，可先手动放入服务器目录。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 设置：PagePanelSettings ========== -->
+  <section id="view-settings" class="view">
+    <aside class="side-list narrow">
+      <div class="side-title">PCL Server 设置</div>
+      <div class="lb" id="st-cats">
+        <div class="lb-item selected" data-sec="general">常规</div>
+        <div class="lb-item" data-sec="console">控制台</div>
+      </div>
+    </aside>
+    <div class="side-content settings-content">
+      <div id="st-general">
+        <div class="card">
+          <div class="card-title">启动行为</div>
+          <label class="chk"><input type="checkbox" id="st-remember"> 启动面板时选中上次使用的服务器</label>
+          <div class="dim">只恢复选择，不会自动启动服务器。</div>
+        </div>
+        <div class="card">
+          <div class="card-title">默认安装目录</div>
+          <div class="row-between">
+            <span id="st-installdir" class="dim wrap">（来自 config.json 的 serverDir）</span>
+            <button class="pcl" disabled title="Web 端不支持目录选择">选择目录</button>
+          </div>
+          <div class="dim">仅影响新建服务器，不会移动已有实例和存档。</div>
+        </div>
+      </div>
+      <div id="st-console" style="display:none">
+        <div class="card">
+          <div class="card-title">日志显示</div>
+          <label class="chk"><input type="checkbox" id="st-wrap" checked> 自动换行</label>
+          <div>日志字号：<span id="st-fontsize-val">13</span></div>
+          <input type="range" id="st-fontsize" min="10" max="24" step="1" value="13" aria-label="日志字号">
+          <div id="st-preview" class="log-preview">[INFO] 日志显示预览</div>
+        </div>
+      </div>
+      <div class="settings-actions">
+        <span id="st-notice" class="dim wrap"></span>
+        <button class="pcl" id="st-reset">恢复默认</button>
+        <button class="pcl highlight" id="st-save">保存设置</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 关于：MainWindow IsAbout ========== -->
+  <section id="view-about" class="view">
+    <div class="card about-card">
+      <div class="about-title">原作：龙腾猫跃 · Plain Craft Launcher (PCL)</div>
+      <a class="link" href="https://meloong.com/afd/a/LTCat" target="_blank" rel="noopener">赞助原作者龙腾猫跃</a>
+      <div>PCL Server 第三方服务器管理版由 xfcnl 基于 PCL 独立二次创作，非官方产品。</div>
+      <a class="link" href="https://github.com/xfcnl/PCL-Server" target="_blank" rel="noopener">项目源代码</a>
+      <a class="link" href="https://aka.ms/MinecraftEULA" target="_blank" rel="noopener">Minecraft 最终用户许可协议</a>
+    </div>
+  </section>
+
+  <!-- ========== 版本选择：PageSelect ========== -->
+  <section id="view-select" class="view">
+    <aside class="side-list select-left">
+      <div class="side-title">服务器</div>
+      <input type="text" id="sel-search" class="textbox" placeholder="搜索名称、核心或版本" aria-label="搜索服务器">
+      <button class="pcl" id="sel-refresh" style="height:35px">刷新列表</button>
+      <div class="sep"></div>
+      <div class="side-title">当前实例</div>
+      <div id="sel-current" class="dim wrap">—</div>
+      <button class="pcl" id="sel-goto-vsettings" style="height:35px">版本设置</button>
+    </aside>
+    <div class="side-content">
+      <div class="card" id="sel-list-card" style="display:none">
+        <div class="card-title" id="sel-count">服务器列表 (0)</div>
+        <div id="sel-list"></div>
+      </div>
+      <div class="card empty-card" id="sel-empty">
+        <div class="empty-title">无可用版本</div>
+        <div class="empty-bar"></div>
+        <div id="sel-empty-text">尚未添加服务器，请先下载服务端。</div>
+        <button class="pcl highlight" id="sel-goto-download" style="height:35px;min-width:140px">下载服务端</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 版本设置：MainWindow IsSettings ========== -->
+  <section id="view-vsettings" class="view">
+    <div class="vsettings-scroll">
+      <div class="card">
+        <div class="card-title">实例配置</div>
+        <div class="row-between">
+          <span id="vs-dir" class="dim wrap">—</span>
+          <button class="pcl" disabled title="Web 端不支持打开目录">打开目录</button>
+        </div>
+        <div class="form-grid">
+          <label>实例名称</label>
+          <input type="text" id="vs-name" class="textbox">
+          <label class="ta-r">最大内存 (MiB)</label>
+          <input type="number" id="vs-maxmem" class="textbox" min="256" max="32768">
+          <label>最小内存 (MiB)</label>
+          <input type="number" id="vs-minmem" class="textbox" min="256" max="32768">
+          <label>JVM 参数</label>
+          <input type="text" id="vs-jvmargs" class="textbox span2">
+          <label>Java 可执行文件</label>
+          <input type="text" id="vs-javapath" class="textbox span2" placeholder="留空使用 PATH 中的 java">
+        </div>
+        <button class="pcl highlight" id="vs-save">保存配置</button>
+        <span id="vs-notice" class="dim"></span>
+      </div>
+      <div class="card">
+        <div class="row-between">
+          <span class="card-title" style="margin:0">server.properties</span>
+          <span>
+            <button class="pcl" id="props-reload">重新加载</button>
+            <button class="pcl highlight" id="props-save">保存属性</button>
+          </span>
+        </div>
+        <div id="props-box" class="props-box"><div class="dim" id="props-empty">加载中…</div></div>
+      </div>
+      <div class="card">
+        <div class="row-between">
+          <span class="dim wrap">停服后可从列表删除实例，保留服务器目录和世界存档。</span>
+          <button class="pcl danger" disabled title="MVP 阶段未开放">删除实例</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="/app.js"></script>
+</body>
+</html>
