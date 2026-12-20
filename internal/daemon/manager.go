@@ -67,6 +67,10 @@ type Manager struct {
 	dlMu   sync.Mutex
 	dlBusy bool
 	dlText string
+
+	modMu   sync.Mutex
+	modBusy bool
+	modText string
 }
 
 // New 读取配置并创建 Manager。配置文件不存在时用默认值。
@@ -116,7 +120,12 @@ func (m *Manager) SaveConfig(cfg Config) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(m.cfgPath, b, 0o644); err != nil {
+	tmp := m.cfgPath + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return fmt.Errorf("写入 %s 失败: %w", m.cfgPath, err)
+	}
+	if err := os.Rename(tmp, m.cfgPath); err != nil {
+		os.Remove(tmp)
 		return fmt.Errorf("写入 %s 失败: %w", m.cfgPath, err)
 	}
 	m.cfg = cfg

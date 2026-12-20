@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="auth-token" content="__AUTH_TOKEN__">
 <title>Plain Craft Launcher (PCL) 第三方服务器管理版</title>
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -142,6 +143,31 @@
         <div class="community-title" id="dl-community-title">Mod</div>
         <div class="community-warn">资源下载尚未开放</div>
         <div>服务端资源社区源将在后续版本接入，可先手动放入服务器目录。</div>
+      </div>
+      <!-- 模组区（Mod 分类）：已装列表 + 搜索安装 -->
+      <div id="dl-mods" class="dl-mods-wrap" style="display:none">
+        <aside class="side-list">
+          <div class="side-title">已安装模组</div>
+          <div id="mods-installed" class="mods-installed">
+            <div class="dim" style="padding:10px">加载中…</div>
+          </div>
+        </aside>
+        <div class="side-content mods-content">
+          <div class="card">
+            <div class="dl-list-head">
+              <div>
+                <div class="dl-title">搜索模组</div>
+                <div class="dl-sub">Modrinth 源 · 仅显示服务端可用的版本</div>
+              </div>
+            </div>
+            <div class="mods-search-row">
+              <input id="mods-q" class="textbox" placeholder="搜索模组名，例如 JEI、WorldEdit" aria-label="搜索模组">
+              <input id="mods-mc" class="textbox mods-mc" placeholder="MC 版本" aria-label="MC 版本" title="留空搜索全部版本">
+              <button class="pcl highlight" id="mods-search-btn">搜索</button>
+            </div>
+            <div id="mods-results" class="mods-results"></div>
+          </div>
+        </div>
       </div>
     </div>
   </section>

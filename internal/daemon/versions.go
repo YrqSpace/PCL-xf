@@ -139,7 +139,7 @@ func (m *Manager) setDownload(busy bool, text string) {
 
 // DownloadVanilla 下载指定版本的 Vanilla 服务端并切换为当前实例。
 // 进度与结果写入日志流。调用方应在 goroutine 中运行。
-func (m *Manager) DownloadVanilla(ctx context.Context, version, name string, autoStart bool) {
+func (m *Manager) DownloadVanilla(ctx context.Context, version, name string, autoStart bool, acceptEULA bool) {
 	m.setDownload(true, "正在获取版本信息…")
 	defer m.setDownload(false, "")
 
@@ -194,11 +194,15 @@ func (m *Manager) DownloadVanilla(ctx context.Context, version, name string, aut
 		return
 	}
 
-	// 同意 EULA（原版 PCL 会弹确认框；网页版直接写入并在日志说明）
-	if err := os.WriteFile(filepath.Join(instDir, "eula.txt"), []byte("eula=true\n"), 0o644); err != nil {
-		m.logLine(fmt.Sprintf("[提示] eula.txt 写入失败: %v（首次启动前需手动同意 EULA）", err))
+	// EULA：前端 confirm 同意后才写入（原版 PCL 弹确认框，现在由网页端确认后代写）
+	if acceptEULA {
+		if err := os.WriteFile(filepath.Join(instDir, "eula.txt"), []byte("eula=true\n"), 0o644); err != nil {
+			m.logLine(fmt.Sprintf("[提示] eula.txt 写入失败: %v（首次启动前需手动同意 EULA）", err))
+		} else {
+			m.logLine("[下载] 已写入 eula.txt（eula=true，即同意 Minecraft EULA）")
+		}
 	} else {
-		m.logLine("[下载] 已写入 eula.txt（eula=true，即同意 Minecraft EULA）")
+		m.logLine("[提示] 未同意 EULA，未写入 eula.txt；首次启动前需手动确认")
 	}
 
 	cfg := m.Config()
@@ -278,11 +282,12 @@ func downloadFile(ctx context.Context, dst, url string, onProgress func(pct int)
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("下载失败: HTTP %d", resp.StatusCode)
 	}
-	f, err := os.Create(dst)
+	tmp := dst + ".tmp"
+	f, err := os.Create(tmp)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { f.Close(); os.Remove(tmp) }()
 
 	total := resp.ContentLength
 	var got int64
@@ -309,6 +314,12 @@ func downloadFile(ctx context.Context, dst, url string, onProgress func(pct int)
 		if err != nil {
 			return err
 		}
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		return err
 	}
 	return nil
 }

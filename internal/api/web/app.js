@@ -1,3 +1,18 @@
+const AUTH_TOKEN = (document.querySelector('meta[name="auth-token"]') || {}).content || '';
+{
+  const _fetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (!url || !url.startsWith('/api/')) return _fetch(input, init);
+    const headers = new Headers((init && init.headers) || {});
+    if (AUTH_TOKEN) headers.set('X-Auth-Token', AUTH_TOKEN);
+    return _fetch(url, Object.assign({}, init || {}, { headers }))
+      .then((resp) => {
+        if (resp.status === 401) { location.reload(); throw new Error('未授权，刷新中'); }
+        return resp;
+      });
+  };
+}
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
 const logEl = $('#log'), statusText = $('#status-text'), logStatus = $('#log-status');
@@ -150,7 +165,7 @@ function appendLog(text) {
 }
 let es = null;
 function connectLogs() {
-  es = new EventSource('/api/logs');
+  es = new EventSource('/api/logs?token=' + encodeURIComponent(AUTH_TOKEN));
   es.addEventListener('history', (e) => {
     logBuf.length = 0;
     logEl.textContent = JSON.parse(e.data);
@@ -166,13 +181,12 @@ let downloadLoaded = false;
 $$('#dl-cats .lb-item').forEach((it) => it.addEventListener('click', () => {
   $$('#dl-cats .lb-item').forEach((x) => x.classList.toggle('selected', x === it));
   const cat = it.dataset.cat;
-  if (cat === 'vanilla') {
-    $('#dl-list').style.display = '';
-    $('#dl-community').style.display = 'none';
-  } else {
-    $('#dl-list').style.display = 'none';
-    $('#dl-community').style.display = '';
-    $('#dl-community-title').textContent = { mod: 'Mod', modpack: '整合包', datapack: '数据包' }[cat];
+  $('#dl-list').style.display = cat === 'vanilla' ? '' : 'none';
+  $('#dl-community').style.display = (cat === 'modpack' || cat === 'datapack') ? '' : 'none';
+  $('#dl-mods').style.display = cat === 'mod' ? '' : 'none';
+  if (cat === 'mod') loadMods();
+  if (cat === 'modpack' || cat === 'datapack') {
+    $('#dl-community-title').textContent = cat === 'modpack' ? '整合包' : '数据包';
   }
 }));
 
@@ -226,6 +240,7 @@ $('#dl-name').addEventListener('input', () => {
 $('#dl-go').addEventListener('click', async () => {
   if (!dlVersion) return;
   const go = $('#dl-go');
+  if (!confirm('安装前需同意 Minecraft EULA 才能启动服务端，是否同意并继续？')) return;
   go.disabled = true;
   go.classList.add('loading');
   const r = await fetch('/api/download', {
@@ -235,6 +250,7 @@ $('#dl-go').addEventListener('click', async () => {
       version: dlVersion,
       name: $('#dl-name').value.trim(),
       autoStart: $('#dl-autostart').checked,
+      acceptEula: true,
     }),
   });
   const d = await r.json().catch(() => ({}));
@@ -277,6 +293,160 @@ function renderVersionGroups(groups) {
   });
   box.appendChild(frag);
 }
+
+/* ========== 模组页（Modrinth 模组管理） ========== */
+let modsLoaded = false;
+
+async function loadMods() {
+  modsLoaded = true;
+  const box = $('#mods-installed');
+  try {
+    const r = await fetch('/api/mods/list');
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    const mods = d.mods || [];
+    if (!mods.length) {
+      box.innerHTML = '<div class="dim" style="padding:10px">还没有安装模组。右侧搜索后点「安装」。</div>';
+      return;
+    }
+    box.innerHTML = '';
+    const frag = document.createDocumentFragment();
+    mods.forEach((m) => {
+      const it = document.createElement('div');
+      it.className = 'mod-installed-item' + (m.enabled ? '' : ' off');
+      it.innerHTML = `
+        <span class="mod-file" title="${m.file}">${m.file}</span>
+        <span class="badge">${m.enabled ? '启用' : '禁用'}</span>
+        <span class="mod-size">${fmtSize(m.size)}</span>
+        <span class="mod-actions">
+          <button class="pcl" data-act="toggle">${m.enabled ? '禁用' : '启用'}</button>
+          <button class="pcl danger" data-act="remove">删除</button>
+        </span>`;
+      it.querySelector('[data-act=toggle]').addEventListener('click', async () => {
+        await apiMods('toggle', { file: m.file });
+        loadMods();
+      });
+      it.querySelector('[data-act=remove]').addEventListener('click', async () => {
+        if (!confirm('删除模组 ' + m.file + '？')) return;
+        await apiMods('remove', { file: m.file });
+        loadMods();
+      });
+      frag.appendChild(it);
+    });
+    box.appendChild(frag);
+  } catch (e) {
+    box.innerHTML = '<div class="dim" style="padding:10px">加载失败：' + e + '</div>';
+  }
+}
+
+async function apiMods(action, body) {
+  const r = await fetch('/api/mods/' + action, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {}),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) alert('失败：' + (d.error || r.status));
+  return d;
+}
+
+async function searchMods() {
+  const q = $('#mods-q').value.trim();
+  if (!q) { $('#mods-q').focus(); return; }
+  const mc = $('#mods-mc').value.trim();
+  const btn = $('#mods-search-btn');
+  const box = $('#mods-results');
+  btn.disabled = true;
+  btn.classList.add('loading');
+  box.innerHTML = '<div class="dim" style="padding:12px">搜索中…</div>';
+  try {
+    let url = '/api/mods/search?q=' + encodeURIComponent(q);
+    if (mc) url += '&mc=' + encodeURIComponent(mc);
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    renderModResults(box, d.hits || []);
+  } catch (e) {
+    box.innerHTML = '<div class="dim" style="padding:12px">搜索失败：' + e + '</div>';
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove('loading');
+  }
+}
+
+async function modVersions(projectId) {
+  const r = await fetch('/api/mods/versions?project_id=' + encodeURIComponent(projectId));
+  if (!r.ok) return [];
+  const d = await r.json().catch(() => ({}));
+  return (d.versions || []).filter((v) => v.server_side !== 'unsupported');
+}
+
+function renderModResults(box, hits) {
+  if (!hits.length) {
+    box.innerHTML = '<div class="dim" style="padding:12px">没有找到匹配的模组。</div>';
+    return;
+  }
+  box.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  hits.forEach((h) => {
+    const it = document.createElement('div');
+    it.className = 'mod-item';
+    const icon = h.icon_url ? `<img class="mod-icon" src="${h.icon_url}" alt="" loading="lazy">` : '<div class="mod-icon noimg"></div>';
+    it.innerHTML = `
+      ${icon}
+      <div class="mod-info">
+        <div class="mod-title"><span class="mod-name">${h.title}</span><span class="badge">${fmtSizeNum(h.downloads)} 下载</span></div>
+        <div class="mod-desc">${h.description || ''}</div>
+        <div class="mod-vers"><button class="pcl highlight" data-install="${h.id}">安装</button><span class="dim mod-ver-hint">点安装后选版本</span></div>
+      </div>`;
+    const btn = it.querySelector('[data-install]');
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.classList.add('loading');
+      try {
+        let vers = (h.versions || []).filter((v) => v.id && v.server_side !== 'unsupported');
+        if (!vers.length) vers = await modVersions(h.id);
+        if (!vers.length) { alert('该模组没有服务端可用的版本。'); return; }
+        let versionId;
+        if (vers.length === 1) {
+          versionId = vers[0].id;
+        } else {
+          const mcF = $('#mods-mc').value.trim();
+          const sameMc = vers.filter((v) => (v.game_versions || []).includes(mcF));
+          const pool = sameMc.length ? sameMc : vers;
+          const pick = prompt('选择版本（' + h.title + '）：\n' + pool.slice(0, 8).map((v, i) => (i + 1) + '. ' + v.version_number + (v.game_versions && v.game_versions.length ? ' [MC ' + v.game_versions.slice(-3).join('/') + ']' : '')).join('\n'), '1');
+          const idx = parseInt(pick, 10) - 1;
+          if (isNaN(idx) || idx < 0 || idx >= pool.length) return;
+          versionId = pool[idx].id;
+        }
+        const d = await apiMods('install', { project_id: h.id, version_id: versionId });
+        if (d && d.ok === false) return;
+        loadMods();
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('loading');
+      }
+    });
+    frag.appendChild(it);
+  });
+  box.appendChild(frag);
+}
+
+function fmtSize(n) {
+  if (n == null) return '';
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+  return (n / 1048576).toFixed(1) + ' MB';
+}
+function fmtSizeNum(n) {
+  if (n == null) return '';
+  if (n < 1000) return String(n);
+  if (n < 1000000) return (n / 1000).toFixed(1) + 'k';
+  return (n / 1000000).toFixed(1) + 'M';
+}
+
+$('#mods-search-btn').addEventListener('click', searchMods);
+$('#mods-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') searchMods(); });
 
 /* ========== 设置页（PagePanelSettings，偏好存 localStorage） ========== */
 const prefs = JSON.parse(localStorage.getItem('pcl-prefs') || '{}');

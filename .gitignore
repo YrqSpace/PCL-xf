@@ -8,3 +8,6 @@ servers/
 
 # 退役的启动器脚本（已被 WebView2 客户端壳取代）
 pcl-client.bat
+
+# 本地 go build 缓存
+.gocache/

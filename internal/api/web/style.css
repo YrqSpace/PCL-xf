@@ -204,3 +204,35 @@ main { flex: 1; overflow: hidden; }
 .props-box { max-height: 260px; overflow: auto; margin-top: 10px; }
 .prop-row { display: grid; grid-template-columns: 180px 1fr; gap: 8px; margin: 2px 0; align-items: center; }
 .prop-row .prop-key { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- 模组页 ---------- */
+.mods-content { display: flex; flex-direction: column; padding: 20px; overflow: auto; }
+.mods-content > .card { max-width: 860px; }
+.mods-search-row { display: flex; gap: 8px; margin: 12px 0; }
+.mods-search-row .textbox { flex: 1; }
+.mods-search-row .mods-mc { flex: 0 0 110px; }
+.mods-results { display: flex; flex-direction: column; gap: 8px; }
+.mod-item { display: flex; gap: 12px; padding: 10px 12px; border: 1px solid #D5E5F5; border-radius: 4px; background: #fff; }
+.mod-icon { width: 48px; height: 48px; border-radius: 6px; flex: none; object-fit: cover; background: #EAF4FD; }
+.mod-icon.noimg { display: flex; align-items: center; justify-content: center; color: #9BB5CC; font-size: 20px; }
+.mod-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.mod-title { display: flex; align-items: center; gap: 8px; }
+.mod-name { font-size: 15px; font-weight: 600; }
+.mod-desc { color: #5A7186; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mod-vers { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.mod-ver-hint { font-size: 12px; }
+.mods-installed { overflow: auto; }
+.mod-installed-item {
+  display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; align-items: center;
+  padding: 8px 10px; border-bottom: 1px solid #E2EEF9;
+}
+.mod-installed-item:last-child { border-bottom: 0; }
+.mod-installed-item.off { opacity: .55; }
+.mod-file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mod-size { color: #7A91A5; font-size: 12px; }
+.mod-actions { display: flex; gap: 6px; }
+.mod-actions .pcl { padding: 3px 10px; }
+
+/* 下载页内的模组区（Mod 分类）：两栏 */
+.dl-mods-wrap { display: flex; flex: 1; min-height: 0; }
+.dl-mods-wrap .side-list { overflow: auto; }
