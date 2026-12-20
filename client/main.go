@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"flag"
 	"log"
 	"net"
 	"os"
@@ -10,12 +12,30 @@ import (
 	"time"
 
 	"github.com/jchv/go-webview2"
+
+	"pcldaemon/internal/app"
 )
 
 const serverURL = "http://127.0.0.1:8787"
 
+// daemonMode 为 -daemon 时，本程序作为守护进程运行（不打开窗口），
+// 供单文件场景下客户端拉起自身使用。serverAddr 供 -daemon 模式监听地址。
+var (
+	daemonMode = flag.Bool("daemon", false, "以守护进程模式运行（不打开窗口）")
+	serverAddr = flag.String("addr", "127.0.0.1:8787", "守护进程监听地址")
+)
+
 func main() {
-	// 保证守护进程在跑：没起就自动拉起 pcldaemon.exe，然后等页面就绪。
+	flag.Parse()
+
+	if *daemonMode {
+		if err := app.RunDaemon(context.Background(), *serverAddr, exeDirConfig()); err != nil {
+			log.Fatalf("守护进程退出: %v", err)
+		}
+		return
+	}
+
+	// 保证守护进程在跑：没起就自动拉起自身 -daemon，然后等页面就绪。
 	ensureDaemon()
 
 	// WebView2 数据目录放在程序目录下的 .webview-data。
@@ -47,8 +67,17 @@ func main() {
 	w.Run()
 }
 
-// ensureDaemon 保证守护进程在跑：8787 端口没在听就拉起同目录的
-// pcldaemon.exe（独立后台进程，不随客户端退出），并等它就绪。
+// exeDirConfig 返回程序目录下的 config.json 绝对路径。
+func exeDirConfig() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return "config.json"
+	}
+	return filepath.Join(filepath.Dir(exe), "config.json")
+}
+
+// ensureDaemon 保证守护进程在跑：8787 端口没在听就拉起自身 -daemon
+// （独立后台进程，不随客户端退出），并等它就绪。
 func ensureDaemon() {
 	if portOpen("127.0.0.1:8787") {
 		return
@@ -59,13 +88,8 @@ func ensureDaemon() {
 		log.Printf("定位程序目录失败: %v", err)
 		return
 	}
-	daemon := filepath.Join(filepath.Dir(exe), "pcldaemon.exe")
-	if _, err := os.Stat(daemon); err != nil {
-		log.Printf("未找到 %s，请先手动启动守护进程", daemon)
-		return
-	}
-
-	cmd := exec.Command(daemon)
+	cmd := exec.Command(exe, "-daemon")
+	cmd.Dir = filepath.Dir(exe)
 	// DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP：独立后台进程，不随客户端退出。
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		CreationFlags: 0x08000000 | 0x00000200,
