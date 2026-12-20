@@ -29,6 +29,10 @@ func main() {
 	flag.Parse()
 
 	if *daemonMode {
+		// GUI 双击没有控制台，-daemon 的日志落到 exe 目录的 daemon.log，方便排查。
+		if f, err := os.OpenFile(exeDirFile("daemon.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
+			log.SetOutput(f)
+		}
 		if err := app.RunDaemon(context.Background(), *serverAddr, exeDirConfig()); err != nil {
 			log.Fatalf("守护进程退出: %v", err)
 		}
@@ -67,13 +71,18 @@ func main() {
 	w.Run()
 }
 
-// exeDirConfig 返回程序目录下的 config.json 绝对路径。
-func exeDirConfig() string {
+// exeDirFile 返回程序目录下的指定文件名绝对路径；定位失败返回原名。
+func exeDirFile(name string) string {
 	exe, err := os.Executable()
 	if err != nil {
-		return "config.json"
+		return name
 	}
-	return filepath.Join(filepath.Dir(exe), "config.json")
+	return filepath.Join(filepath.Dir(exe), name)
+}
+
+// exeDirConfig 返回程序目录下的 config.json 绝对路径。
+func exeDirConfig() string {
+	return exeDirFile("config.json")
 }
 
 // ensureDaemon 保证守护进程在跑：8787 端口没在听就拉起自身 -daemon
