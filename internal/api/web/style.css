@@ -3,14 +3,21 @@
 html, body { height: 100%; }
 body {
   font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
-  background: #EEF6FE; color: #334B62; font-size: 13px;
+  /* 毛玻璃背景：CSS 渐变模拟柔光斑，零图片零网络；静态背景，backdrop-filter 只重采样一次 */
+  background:
+    radial-gradient(1200px 600px at 12% -8%, rgba(18,119,221,.18), transparent 60%),
+    radial-gradient(1000px 500px at 100% 0%, rgba(0,175,155,.14), transparent 55%),
+    radial-gradient(900px 700px at 50% 110%, rgba(16,106,196,.12), transparent 60%),
+    linear-gradient(135deg, #EAF4FF 0%, #E9F1FF 50%, #EAF8F6 100%);
+  color: #334B62; font-size: 13px;
   display: flex; flex-direction: column; overflow: hidden;
 }
 
 /* ---------- 顶栏 ---------- */
 .titlebar {
   height: 48px; flex: none; display: flex; align-items: center;
-  background: linear-gradient(90deg, #106AC4 0%, #1277DD 50%, #106AC4 100%);
+  background: linear-gradient(90deg, rgba(16,106,196,.78) 0%, rgba(18,119,221,.78) 50%, rgba(16,106,196,.78) 100%);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
   color: #fff; user-select: none;
 }
 .title-left { display: flex; align-items: center; gap: 8px; padding: 0 12px; min-width: 180px; }
@@ -62,9 +69,11 @@ main { flex: 1; overflow: hidden; }
 
 /* ---------- 卡片 ---------- */
 .card {
-  background: rgba(255,255,255,.96);
-  box-shadow: 0 1px 4px 0 rgba(19,66,102,.14);
-  border-radius: 5px; padding: 12px 15px;
+  background: rgba(255,255,255,.62);
+  border: 1px solid rgba(255,255,255,.6);
+  -webkit-backdrop-filter: blur(14px) saturate(1.35); backdrop-filter: blur(14px) saturate(1.35);
+  box-shadow: 0 2px 10px 0 rgba(19,66,102,.10);
+  border-radius: 10px; padding: 12px 15px;
 }
 .card-title { font-weight: 700; color: #334B62; margin-bottom: 8px; }
 .dim { opacity: .7; }
@@ -81,7 +90,7 @@ main { flex: 1; overflow: hidden; }
 .textbox:focus { border-color: #1686E0; }
 
 /* ---------- 左栏启动区（PageLaunchLeft） ---------- */
-.launch-left { width: 300px; flex: none; background: #FAFCFF; display: flex; flex-direction: column; padding: 20px; }
+.launch-left { width: 300px; flex: none; background: rgba(255,255,255,.5); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); display: flex; flex-direction: column; padding: 20px; }
 .launch-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
 .server-logo { width: 88px; height: 88px; border-radius: 6px; background: #176BB5; display: flex; align-items: center; justify-content: center; }
 .server-logo svg { width: 64px; height: 64px; }
@@ -120,7 +129,7 @@ main { flex: 1; overflow: hidden; }
 .status-text { color: #5f7a92; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- 通用侧栏（下载/设置/版本选择的左栏 ListBox） ---------- */
-.side-list { width: 190px; flex: none; background: #FAFCFF; padding: 16px 0; display: flex; flex-direction: column; }
+.side-list { width: 190px; flex: none; background: rgba(255,255,255,.5); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); padding: 16px 0; display: flex; flex-direction: column; }
 .side-list.select-left { width: 250px; padding: 25px 20px; gap: 10px; }
 .side-title { font-weight: 700; color: #334B62; margin: 6px 20px; }
 .lb { display: flex; flex-direction: column; }
