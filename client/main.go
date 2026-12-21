@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"embed"
 	"flag"
 	"log"
 	"net"
@@ -12,9 +13,13 @@ import (
 	"time"
 
 	"github.com/jchv/go-webview2"
+	"github.com/jchv/go-webview2/webviewloader"
 
 	"pcldaemon/internal/app"
 )
+
+//go:embed embed/webview2-installer.exe
+var webview2FS embed.FS
 
 const serverURL = "http://127.0.0.1:8787"
 
@@ -41,6 +46,9 @@ func main() {
 
 	// 保证守护进程在跑：没起就自动拉起自身 -daemon，然后等页面就绪。
 	ensureDaemon()
+
+	// 保证 WebView2 Runtime 在：缺失则释放内嵌安装包并静默安装。
+	ensureWebView2()
 
 	// WebView2 数据目录放在程序目录下的 .webview-data。
 	// 不用默认目录 %AppData%\pclclient.exe（会被上次崩溃残留的
@@ -117,6 +125,45 @@ func ensureDaemon() {
 		time.Sleep(100 * time.Millisecond)
 	}
 	log.Printf("守护进程启动较慢，页面可能稍后可用")
+}
+
+// hasWebView2 检查系统是否已装 WebView2 Runtime。
+// 用官方 GetAvailableCoreWebView2BrowserVersionString（go-webview2 封装），
+// 返回非空版本号即已安装。比文件探测可靠——运行时可能装在不标准路径，
+// 文件探测会误判为未安装（本机实测注册表有 148 但三个探测目录都不存在）。
+func hasWebView2() bool {
+	ver, err := webviewloader.GetInstalledVersion()
+	if err != nil {
+		log.Printf("检测 WebView2 Runtime 版本失败: %v", err)
+		return false
+	}
+	log.Printf("WebView2 Runtime 版本: %s", ver)
+	return ver != ""
+}
+
+// ensureWebView2 确保 WebView2 Runtime 存在；缺失则释放内嵌安装包并静默安装。
+func ensureWebView2() {
+	if hasWebView2() {
+		return
+	}
+	log.Println("未检测到 WebView2 Runtime，尝试静默安装…")
+	data, err := webview2FS.ReadFile("embed/webview2-installer.exe")
+	if err != nil {
+		log.Printf("读取内嵌安装包失败: %v（请手动安装 WebView2 Runtime）", err)
+		return
+	}
+	tmp := filepath.Join(os.TempDir(), "webview2-runtime-installer.exe")
+	if err := os.WriteFile(tmp, data, 0o755); err != nil {
+		log.Printf("释放 WebView2 安装包失败: %v（请手动安装 WebView2 Runtime）", err)
+		return
+	}
+	defer os.Remove(tmp)
+	cmd := exec.Command(tmp, "/silent", "/install")
+	if err := cmd.Run(); err != nil {
+		log.Printf("WebView2 静默安装失败: %v（请手动安装）", err)
+		return
+	}
+	log.Println("WebView2 Runtime 安装完成")
 }
 
 func portOpen(addr string) bool {
