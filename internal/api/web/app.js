@@ -450,6 +450,13 @@ $('#mods-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') searchM
 
 /* ========== 设置页（PagePanelSettings，偏好存 localStorage） ========== */
 const prefs = JSON.parse(localStorage.getItem('pcl-prefs') || '{}');
+const THEMES = ['blue', 'green', 'purple', 'pink', 'orange'];
+function applyTheme(theme) {
+  const t = THEMES.includes(theme) ? theme : 'blue';
+  if (t === 'blue') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = t;
+  $$('#theme-swatches .theme-swatch').forEach((b) => b.classList.toggle('selected', b.dataset.theme === t));
+}
 function applyPrefs() {
   const wrap = prefs.wrapLog !== false;
   logEl.classList.toggle('nowrap', !wrap);
@@ -460,11 +467,19 @@ function applyPrefs() {
   $('#st-fontsize-val').textContent = fs;
   $('#st-preview').style.fontSize = fs + 'px';
   $('#st-remember').checked = !!prefs.rememberServer;
+  applyTheme(prefs.theme || 'blue');
 }
 applyPrefs();
+$$('#theme-swatches .theme-swatch').forEach((b) => b.addEventListener('click', () => {
+  prefs.theme = b.dataset.theme;
+  localStorage.setItem('pcl-prefs', JSON.stringify(prefs));
+  applyTheme(prefs.theme);
+  $('#st-notice').textContent = '主题色已切换。';
+}));
 $$('#st-cats .lb-item').forEach((it) => it.addEventListener('click', () => {
   $$('#st-cats .lb-item').forEach((x) => x.classList.toggle('selected', x === it));
   $('#st-general').style.display = it.dataset.sec === 'general' ? '' : 'none';
+  $('#st-appearance').style.display = it.dataset.sec === 'appearance' ? '' : 'none';
   $('#st-console').style.display = it.dataset.sec === 'console' ? '' : 'none';
 }));
 $('#st-fontsize').addEventListener('input', () => {
