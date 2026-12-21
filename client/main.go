@@ -30,7 +30,23 @@ var (
 	serverAddr = flag.String("addr", "127.0.0.1:8787", "守护进程监听地址")
 )
 
+// setDPIAware 把进程标记为 Per-Monitor DPI Aware。
+// 必须在任何窗口/WebView2 创建前调用；go-webview2 不做这个设置，缺了它会
+// 导致高 DPI 下 WebView2 内容被系统位图拉伸而发糊。
+// 失败（老系统不支持该 API）就忽略，退回系统默认缩放。
+func setDPIAware() {
+	user32 := syscall.NewLazyDLL("user32.dll")
+	proc := user32.NewProc("SetProcessDpiAwarenessContext")
+	// DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4（作为指针即 0xFFFFFFFFFFFFFFFC）。
+	proc.Call(^uintptr(3))
+}
+
 func main() {
+	// 必须在创建任何窗口之前调用：go-webview2 内部不设置 DPI awareness，
+	// 进程默认被系统当成 DPI Unaware，WebView2 按 96 DPI 渲染再被系统位图
+	// 拉伸，高 DPI 缩放下窗口内容发糊。
+	setDPIAware()
+
 	flag.Parse()
 
 	if *daemonMode {
